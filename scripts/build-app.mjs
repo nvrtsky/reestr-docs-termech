@@ -1,3 +1,4 @@
+import { registryBasisOverlay } from './registry-basis-overlay.mjs';
 import { copyFile, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -62,7 +63,7 @@ const hasFeedbackBaseline = await stat(feedbackBaseline).then(() => true, error 
 });
 if (hasFeedbackBaseline) {
   const { registryFeedbackOverlay } = await import('./registry-feedback-overlay.mjs');
-  html = registryFeedbackOverlay(await readFile(feedbackBaseline, 'utf8'));
+  html = registryBasisOverlay(registryFeedbackOverlay(await readFile(feedbackBaseline, 'utf8')));
 }
 
 for (const outputRoot of outputRoots) {

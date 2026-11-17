@@ -1,3 +1,4 @@
+import { createBasisIntegrationRouter, createBasisRouter } from './basis/basis.router.js';
 import { randomUUID } from 'node:crypto';
 
 import express, {
@@ -141,6 +142,7 @@ export function createApp({
         webOrigin: config.WEB_ORIGIN,
       }),
     );
+    app.use('/api/v1/integrations/kp', createBasisIntegrationRouter(database, config, bitrix));
     const registryRouter = express.Router();
     registryRouter.use(createRegistryContextMiddleware(config, sessions));
     registryRouter.use('/admin', createAdminCatalogsRouter({ database }));
@@ -155,6 +157,7 @@ export function createApp({
     registryRouter.use('/users', createUsersRouter({ bitrix }));
     registryRouter.use('/saved-views', createSavedViewsRouter({ database }));
     registryRouter.use(createCrmContextRouter({ database, bitrix }));
+    registryRouter.use(createBasisRouter(database, bitrix));
     registryRouter.use('/documents', createDocumentsRouter({ database, bitrix }));
     app.use('/api/v1/registry', registryRouter);
   }

@@ -1,4 +1,5 @@
 import {
+  sql,
   and,
   asc,
   count,
@@ -141,6 +142,8 @@ export class DocumentsService {
         or(
           ilike(registryDocuments.number, `%${query.search}%`),
           ilike(registryDocuments.title, `%${query.search}%`),
+          sql`to_char(${registryDocuments.documentDate}, 'DD.MM.YYYY') ILIKE ${`%${query.search}%`}`,
+          sql`${registryDocuments.documentDate}::text ILIKE ${`%${query.search}%`}`,
           ilike(registryDocuments.counterpartyName, `%${query.search}%`),
           ilike(registryDocumentTypes.name, `%${query.search}%`),
         )!,

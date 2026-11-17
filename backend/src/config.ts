@@ -54,6 +54,7 @@ const environmentSchema = z.object({
     z.string().min(16).optional(),
   ),
   BITRIX_SERVICE_WEBHOOK_URL: optionalUrl,
+  KP_BASIS_INTEGRATION_KEY: z.preprocess(value=>value===''?undefined:value,z.string().min(32).optional()),
   TOCHKA_ALLOWED_RECIPIENTS_JSON: tochkaAllowedRecipientsSchema,
   TOCHKA_WORKER_ENABLED: z
     .enum(['true', 'false'])

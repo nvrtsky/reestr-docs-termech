@@ -43,6 +43,13 @@
       "when": 1787739406346,
       "tag": "0005_silent_nomad",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794919961710,
+      "tag": "0006_basis_links",
+      "breakpoints": true
     }
   ]
 }

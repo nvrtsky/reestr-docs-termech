@@ -1,6 +1,8 @@
+import { registryDeepLink } from './registry-deep-link';
 import { initializeB24Frame, type B24Frame } from '@bitrix24/b24jssdk';
 
 export interface RegistryBitrixContext {
+  deepLinkDocumentId: string | null;
   auth: {
     accessToken: string;
     domain: string;
@@ -85,10 +87,11 @@ async function callFrame<T>(frame: B24Frame, method: string, params: object = {}
 
 export async function getRegistryBitrixContext(refresh = false): Promise<RegistryBitrixContext> {
   const frame = await getFrame();
-  if (!frame) return { auth: null, placement: null };
+  if (!frame) return { auth: null, placement: null, deepLinkDocumentId: registryDeepLink(window.location.search,null) };
   if (refresh) await frame.auth.refreshAuth();
   const auth = frame.auth.getAuthData();
   return {
+    deepLinkDocumentId: registryDeepLink(window.location.search,frame.placement.options),
     auth: auth
       ? {
           accessToken: auth.access_token,
