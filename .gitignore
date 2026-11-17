@@ -17,3 +17,6 @@ tmp/
 /app/
 /frontend/public/legacy/
 /IMPLEMENTATION_PLAN.md
+
+# Local deployment credentials.
+/deploy/production/env.deploy.local
