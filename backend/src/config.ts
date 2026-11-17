@@ -24,6 +24,8 @@ const tochkaAllowedRecipientsSchema = z
   });
 
 const environmentSchema = z.object({
+  KP_BASIS_APP_ID: z.preprocess(v => v === '' ? undefined : v, z.string().regex(/^[1-9]\d*$/).optional()),
+  KP_BASIS_PORTAL: z.preprocess(v => v === '' ? undefined : v, z.string().regex(/^[a-z0-9.-]+$/).optional()),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_HOST: z.string().min(1).default('127.0.0.1'),
   API_PORT: z.coerce.number().int().positive().default(3001),

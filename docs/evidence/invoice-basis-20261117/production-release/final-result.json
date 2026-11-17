@@ -1,0 +1,18 @@
+{
+  "status": "deployed",
+  "basisEnabled": true,
+  "nativeEnabled": true,
+  "templates": {
+    "full-payment": 76,
+    "partial-payment": 78,
+    "goods-offer": 80,
+    "service-offer": 82
+  },
+  "testInvoiceId": 162,
+  "realCrmUpdateEvent": true,
+  "realDocumentUpdateEvent": true,
+  "sameDocumentId": 494,
+  "nativeEditorUiVerified": false,
+  "pending": "Visual acceptance in the native Bitrix24 Document menu/editor",
+  "secretsCommitted": false
+}

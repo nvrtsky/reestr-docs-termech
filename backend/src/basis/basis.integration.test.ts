@@ -44,3 +44,20 @@ test('registry basis: migrations, search dates, portal/role access, monotonic li
   await put({...body,revision:3,documentId:null});links=await (await fetch(base+`/documents/${docId}/basis-links`)).json();assert.equal(links.items.length,0);
  }finally{if(server)await new Promise<void>(r=>server!.close(()=>r()));await client.end();await admin.unsafe(`DROP DATABASE ${name}`);await admin.end();}
 });
+
+test('delegated searches require server key, configured portal and exact KP OAuth application',async()=>{
+ const {createBasisDelegateGuard}=await import('./basis.router.js');let calls=0,applicationId=52;
+ const config={KP_BASIS_INTEGRATION_KEY:'x'.repeat(32),KP_BASIS_APP_ID:'52',KP_BASIS_PORTAL:'example.bitrix24.ru'} as AppConfig;
+ const bitrix={normalizeDomain:(v:string)=>v,call:async(_domain:string,token:string)=>{calls++;assert.equal(token,'user-oauth-token');return {ID:applicationId};}} as unknown as BitrixApiClient;
+ const app=express();app.use(createBasisDelegateGuard(config,bitrix));app.get('/',(req,res)=>res.json({authorization:req.header('authorization')}));
+ app.use((e:ApiError,_req:express.Request,res:express.Response,_next:express.NextFunction)=>res.status(e.status||500).json({error:e.code}));
+ const server=app.listen(0,'127.0.0.1');await new Promise<void>(r=>server.once('listening',r));const url=`http://127.0.0.1:${(server.address() as {port:number}).port}`;
+ const headers={'x-kp-integration-key':'x'.repeat(32),'x-bitrix-domain':'example.bitrix24.ru',authorization:'Bearer user-oauth-token'};
+ try{
+  assert.equal((await fetch(url)).status,401);assert.equal(calls,0);
+  assert.equal((await fetch(url,{headers:{...headers,'x-bitrix-domain':'other.bitrix24.ru'}})).status,403);assert.equal(calls,0);
+  applicationId=50;assert.equal((await fetch(url,{headers})).status,403);
+  applicationId=52;const response=await fetch(url,{headers});assert.equal(response.status,200);assert.equal((await response.json()).authorization,headers.authorization);
+  config.KP_BASIS_APP_ID=undefined;assert.equal((await fetch(url,{headers})).status,503);
+ }finally{await new Promise<void>(r=>server.close(()=>r()));}
+});

@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Database } from '../db/database.js';
@@ -94,6 +94,40 @@ export function createBasisRouter(database: Database, bitrix: BitrixApiClient) {
         }
       }
       response.json({ items });
+    } catch (error) { next(error); }
+  });
+  return router;
+}
+
+/** User identity remains the KP OAuth user; the shared key authenticates only the calling server. */
+export function createBasisDelegateGuard(config: AppConfig, bitrix: BitrixApiClient): RequestHandler {
+  return async (request, _response, next) => {
+    try {
+      if (!integrationKeyMatches(request.header('x-kp-integration-key') || '', config.KP_BASIS_INTEGRATION_KEY))
+        throw new ApiError(401, 'integration_unauthorized', 'Недействительный ключ интеграции КП.');
+      const domain = bitrix.normalizeDomain(request.header('x-bitrix-domain') || '');
+      const token = /^Bearer\s+(.{10,4096})$/i.exec(request.header('authorization') || '')?.[1];
+      if (!config.KP_BASIS_APP_ID || !config.KP_BASIS_PORTAL)
+        throw new ApiError(503, 'kp_application_not_configured', 'Не настроено приложение КП.');
+      if (!token || domain !== config.KP_BASIS_PORTAL)
+        throw new ApiError(403, 'kp_application_denied', 'Приложение КП или портал не соответствует интеграции.');
+      const application = await bitrix.call<{ID: string | number}>(domain, token, 'app.info');
+      if (String(application.ID) !== config.KP_BASIS_APP_ID)
+        throw new ApiError(403, 'kp_application_denied', 'OAuth принадлежит другому приложению.');
+      next();
+    } catch (error) { next(error); }
+  };
+}
+
+export function createBasisDelegatedRouter(database: Database, config: AppConfig, bitrix: BitrixApiClient, userContext: RequestHandler) {
+  const router = Router();
+  router.use(createBasisDelegateGuard(config, bitrix), userContext);
+  router.use(createBasisRouter(database, bitrix));
+  router.get('/documents/:id', async (request, response, next) => {
+    try {
+      const id = z.string().uuid().parse(request.params.id);
+      const document = await createDocumentsService({database, bitrix}).getById(requireRegistryContext(request), id);
+      response.json({id: document.id, title: document.title, number: document.number, documentDate: document.documentDate});
     } catch (error) { next(error); }
   });
   return router;

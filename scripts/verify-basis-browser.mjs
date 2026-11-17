@@ -15,7 +15,7 @@ await page.route('**/api/v1/registry/**',async route=>{
  if(p.endsWith('/documents/demo-client-101'))return route.fulfill({json:registryOnboardingPayload('https://fixture.test/api/v1/registry/documents').items[0]});
  return route.fulfill({json:registryOnboardingPayload(route.request().url())});
 });
-await page.route('**/legacy/index.html*',async route=>{let html=await fs.readFile('frontend/public/legacy/index.html','utf8');html=html.replace('  componentDidMount() {','  componentDidMount() { window.__basisTest=this;');await route.fulfill({contentType:'text/html',body:html});});
+await page.route('**/legacy/index.html*',async route=>{let html=await fs.readFile(process.env.BROWSER_LEGACY_HTML||'frontend/public/legacy/index.html','utf8');html=html.replace('  componentDidMount() {','  componentDidMount() { window.__basisTest=this;');await route.fulfill({contentType:'text/html',body:html});});
 try{
  await page.goto('http://127.0.0.1:4194/legacy/index.html');
  const parsed=await page.evaluate(async()=>{const {registryDeepLink}=await import('/src/registry-deep-link.ts');const id='00000000-0000-4000-8000-000000000001';return [registryDeepLink('',{URI:'/marketplace/app/20/?document='+id+'&AUTH_ID=secret'}),registryDeepLink('?document='+id,null),registryDeepLink('',{document:'invalid'})];});

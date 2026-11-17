@@ -1,4 +1,4 @@
-import { createBasisIntegrationRouter, createBasisRouter } from './basis/basis.router.js';
+import { createBasisIntegrationRouter, createBasisRouter, createBasisDelegatedRouter } from './basis/basis.router.js';
 import { randomUUID } from 'node:crypto';
 
 import express, {
@@ -143,6 +143,7 @@ export function createApp({
       }),
     );
     app.use('/api/v1/integrations/kp', createBasisIntegrationRouter(database, config, bitrix));
+    app.use('/api/v1/integrations/kp/user', createBasisDelegatedRouter(database, config, bitrix, createRegistryContextMiddleware(config, sessions)));
     const registryRouter = express.Router();
     registryRouter.use(createRegistryContextMiddleware(config, sessions));
     registryRouter.use('/admin', createAdminCatalogsRouter({ database }));
