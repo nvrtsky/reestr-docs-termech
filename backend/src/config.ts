@@ -1,5 +1,28 @@
 import { z } from 'zod';
 
+import { parseTochkaAllowedRecipientsJson } from './tochka/payload.js';
+
+const optionalUrl = z.preprocess(
+  (value) => value === '' ? undefined : value,
+  z.string().url().optional(),
+);
+
+const tochkaAllowedRecipientsSchema = z
+  .string()
+  .default('{}')
+  .transform((value, context): Record<string, string[]> => {
+    try {
+      return parseTochkaAllowedRecipientsJson(value);
+    } catch {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        fatal: true,
+        message: 'TOCHKA_ALLOWED_RECIPIENTS_JSON must map customerCode values to account arrays.',
+      });
+      return z.NEVER;
+    }
+  });
+
 const environmentSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_HOST: z.string().min(1).default('127.0.0.1'),
@@ -30,6 +53,40 @@ const environmentSchema = z.object({
     (value) => value === '' ? undefined : value,
     z.string().min(16).optional(),
   ),
+  BITRIX_SERVICE_WEBHOOK_URL: optionalUrl,
+  TOCHKA_ALLOWED_RECIPIENTS_JSON: tochkaAllowedRecipientsSchema,
+  TOCHKA_WORKER_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  TOCHKA_BITRIX_ENTITY_TYPE_ID: z.coerce
+    .number()
+    .int()
+    .refine((value) => value === 1042, 'Only Bitrix entity type 1042 is supported.')
+    .default(1042),
+  TOCHKA_BITRIX_WORKFLOW_TEMPLATE_ID: z.coerce
+    .number()
+    .int()
+    .refine((value) => value === 394, 'Only Bitrix workflow template 394 is supported.')
+    .default(394),
+}).superRefine((config, context) => {
+  if (config.TOCHKA_WORKER_ENABLED && !config.BITRIX_SERVICE_WEBHOOK_URL) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['BITRIX_SERVICE_WEBHOOK_URL'],
+      message: 'BITRIX_SERVICE_WEBHOOK_URL is required when the Tochka worker is enabled.',
+    });
+  }
+  if (
+    config.TOCHKA_WORKER_ENABLED
+    && Object.keys(config.TOCHKA_ALLOWED_RECIPIENTS_JSON).length === 0
+  ) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['TOCHKA_ALLOWED_RECIPIENTS_JSON'],
+      message: 'A non-empty recipient allowlist is required when the Tochka worker is enabled.',
+    });
+  }
 });
 
 export type AppConfig = z.infer<typeof environmentSchema>;

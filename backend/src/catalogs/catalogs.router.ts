@@ -1,3 +1,4 @@
+import { registryHelpSessionMetadata } from '../onboarding/help-identity.js';
 import { randomUUID } from 'node:crypto';
 
 import { and, asc, count, eq, isNull, ne } from 'drizzle-orm';
@@ -707,11 +708,15 @@ export function createCatalogsRouter({ database }: CatalogsRouterDependencies) {
     try {
       const context = requireRegistryContext(request);
       const policy = await loadRegistryPolicy(database, context);
+      const marker = request.headers.cookie?.split(';').map(value => value.trim()).find(value => value.startsWith('b24p_registry_help_visit='))?.slice('b24p_registry_help_visit='.length);
+      const help = registryHelpSessionMetadata(context, String(request.headers['x-registry-help-visit'] || request.headers.authorization || ''), process.env.REGISTRY_HELP_PREFERENCE_KEY, marker);
+      if (help.cookie) response.append('Set-Cookie', 'b24p_registry_help_visit=' + help.cookie + '; Path=/api/v1/registry/me/policy; Max-Age=1800; HttpOnly; Secure; SameSite=None; Partitioned');
 
       response.json({
         userId: context.userId,
         source: context.source,
         ...policy,
+        ...help.metadata,
       });
     } catch (error) {
       next(error);

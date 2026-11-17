@@ -29,6 +29,9 @@ import {
 import { createRegistryContextMiddleware } from './http/registry-context.js';
 import { logger } from './logger.js';
 import { createSavedViewsRouter } from './saved-views/saved-views.router.js';
+import { createTochkaEventsRouter } from './tochka/events.router.js';
+import { TochkaJwtVerifier } from './tochka/jwt-verifier.js';
+import { TochkaPaymentRepository } from './tochka/tochka-payment.repository.js';
 import { createUsersRouter } from './users/users.router.js';
 import { createCrmEventsRouter } from './webhooks/crm-events.router.js';
 
@@ -38,6 +41,8 @@ interface AppDependencies {
   readinessCheck?: () => Promise<void>;
   bitrixSessionResolver?: BitrixSessionResolver;
   bitrixClient?: BitrixApiClient;
+  tochkaVerifier?: Pick<TochkaJwtVerifier, 'verify'>;
+  tochkaPaymentRepository?: Pick<TochkaPaymentRepository, 'ingest'>;
 }
 
 export function createApp({
@@ -46,12 +51,12 @@ export function createApp({
   readinessCheck = async () => {},
   bitrixSessionResolver,
   bitrixClient,
+  tochkaVerifier,
+  tochkaPaymentRepository,
 }: AppDependencies = {}) {
   const app = express();
 
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '1mb' }));
-  app.use(express.urlencoded({ extended: true, limit: '1mb' }));
   app.use(
     pinoHttp({
       logger,
@@ -62,6 +67,7 @@ export function createApp({
           'req.query.AUTH_ID',
           'req.query.REFRESH_ID',
           'req.query.application_token',
+          'req.body',
         ],
         censor: '[Redacted]',
       },
@@ -84,6 +90,20 @@ export function createApp({
       },
     }),
   );
+
+  if (config && database) {
+    app.use(
+      '/api/v1/tochka/events',
+      createTochkaEventsRouter({
+        allowedRecipients: config.TOCHKA_ALLOWED_RECIPIENTS_JSON,
+        repository: tochkaPaymentRepository ?? new TochkaPaymentRepository(database),
+        verifier: tochkaVerifier ?? new TochkaJwtVerifier(),
+      }),
+    );
+  }
+
+  app.use(express.json({ limit: '1mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
   app.get('/api/v1/health/live', (_request, response) => {
     response.json({ status: 'ok' });
@@ -171,6 +191,21 @@ export function createApp({
           code: 'validation_error',
           message: 'Проверьте заполнение полей.',
           details: localizedValidationDetails((error as { issues: unknown }).issues),
+        },
+      });
+      return;
+    }
+
+    if (
+      error
+      && typeof error === 'object'
+      && 'status' in error
+      && (error as { status?: unknown }).status === 413
+    ) {
+      response.status(413).json({
+        error: {
+          code: 'payload_too_large',
+          message: 'Тело запроса превышает допустимый размер.',
         },
       });
       return;

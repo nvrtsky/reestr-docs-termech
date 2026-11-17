@@ -5,9 +5,30 @@
   <!-- ░░ TOP BAR ░░ -->
   <div style="flex: none; height: 46px; background: #18181b; display: flex; align-items: center; padding: 0 16px; gap: 8px;">
     <div style="width: 23px; height: 23px; border-radius: 6px; background: #6366f1; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; color: #fff;">Р</div>
-    <span style="color: #fff; font-weight: 600; font-size: 13px;">Реестр документов</span>
+    <span style="color: #fff; font-weight: 600; font-size: 13px;">Реестр документов+</span>
     <span style="color: #71717a; font-size: 11.5px;">· Bitrix24</span>
+    <div style="flex:1;"></div>
+    <button type="button" onclick="{{ openOnboarding }}" class="registry-help-entry" data-registry-help-entry aria-expanded="{{ onboardingOpen }}" aria-controls="registry-start-block">Помощь <sc-if value="{{ helpHasUpdate }}" hint-placeholder-val="false"><span data-registry-help-update>Новое</span></sc-if></button>
   </div>
+
+  <section class="registry-intro" aria-label="Видео и описание Реестра документов+">
+    <sc-if value="{{ onboardingOpen }}" hint-placeholder-val="false">
+    <div id="registry-start-block" data-registry-start-block>
+      <div class="registry-start-heading"><strong>Начните с короткого знакомства</strong><button type="button" data-registry-hide-all onclick="{{ hideOnboarding }}" class="registry-help-primary">Скрыть</button></div>
+      <div class="registry-start-actions"><button type="button" onclick="{{ toggleGuideSection }}" class="registry-help-primary" data-registry-guide-toggle aria-expanded="{{ guideSectionVisible }}">{{ guideToggleLabel }}</button><button type="button" onclick="{{ toggleVideoSection }}" class="registry-help-primary" data-registry-video-toggle aria-expanded="{{ videoSectionVisible }}">{{ videoToggleLabel }}</button></div>
+      <sc-if value="{{ guideSectionVisible }}" hint-placeholder-val="true"><button type="button" onclick="{{ startGuide }}" class="registry-help-primary" data-registry-guide-start>Как начать: подсказки в интерфейсе</button></sc-if>
+      <button type="button" onclick="{{ openHelp }}" class="registry-help-primary" data-registry-open-faq data-registry-guide="help">FAQ и материалы</button>
+      <sc-if value="{{ videoSectionVisible }}" hint-placeholder-val="true">
+    <video data-registry-intro-video controls="true" playsinline="true" preload="none" crossorigin="anonymous" onended="{{ instructionVideoEnded }}" poster="https://app.navrotsky.ru/help/reestr-documents/overview.png" aria-label="Краткий обзор Реестра документов+">
+      <source src="https://app.navrotsky.ru/help/reestr-documents/intro.mp4" type="video/mp4">
+      <track default="true" kind="captions" srclang="ru" label="Русские субтитры" src="https://app.navrotsky.ru/help/reestr-documents/intro.vtt">
+      Пошаговая инструкция доступна кнопкой «Как начать».
+    </video>
+      </sc-if>
+    </div>
+    </sc-if>
+    <div data-registry-intro-description><strong>Документы рядом с вашей CRM</strong><p>Разделы, поиск, реквизиты и файлы. Связывайте документы со сделками и компаниями, работайте с доступными вашей роли статусами.</p></div>
+  </section>
 
   <!-- ░░ CONTENT ░░ -->
   <div style="flex: 1; min-height: 0; position: relative;">
@@ -44,7 +65,7 @@
   <sc-if value="{{ showSidebar }}" hint-placeholder-val="{{ true }}">
   <aside style="width: 224px; flex: none; background: #fafafa; border-right: 1px solid #ededed; display: flex; flex-direction: column;">
     <div style="padding: 13px 12px 6px; font-size: 10px; letter-spacing: 0.7px; text-transform: uppercase; color: #a1a1aa;">Контексты</div>
-    <nav style="display: flex; flex-direction: column; gap: 1px; padding: 0 8px; overflow-y: auto;">
+    <nav data-registry-guide="sections" style="display: flex; flex-direction: column; gap: 1px; padding: 0 8px; overflow-y: auto;">
       <button type="button" onclick="{{ goRegistry }}" style="{{ navRegistryStyle }}">
         <span style="width: 15px; text-align: center;">▦</span> Полный реестр
         <span style="margin-left: auto; font-family: 'IBM Plex Mono'; font-size: 10.5px; color: #a1a1aa;">{{ totalCount }}</span>
@@ -106,10 +127,10 @@
         </div>
         <div style="flex: 1;"></div>
         <div style="position: relative;">
-          <input value="{{ search }}" oninput="{{ setSearch }}" placeholder="Поиск по №, контрагенту, типу…" style="width: 270px; padding: 7px 12px 7px 30px; border: 1px solid #e4e4e7; border-radius: 8px; font-size: 12.5px; background: #fafafa;">
+          <input data-registry-guide="search" aria-label="Поиск документов" value="{{ search }}" oninput="{{ setSearch }}" placeholder="Поиск по №, контрагенту, типу…" style="width: 270px; padding: 7px 12px 7px 30px; border: 1px solid #e4e4e7; border-radius: 8px; font-size: 12.5px; background: #fafafa;">
           <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #a1a1aa; font-size: 13px;">⌕</span>
         </div>
-        <sc-if value="{{ isActiveRegistry }}" hint-placeholder-val="{{ true }}"><button type="button" onclick="{{ openBulkUpload }}" style="background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe;border-radius:8px;padding:8px 13px;font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;">⇧ Массовая загрузка</button><button type="button" onclick="{{ openWizard }}" style="background: #4f46e5; color: #fff; border: none; border-radius: 8px; padding: 8px 15px; font-size: 12.5px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px;">＋ Создать документ</button></sc-if>
+        <sc-if value="{{ isActiveRegistry }}" hint-placeholder-val="{{ true }}"><button type="button" onclick="{{ openBulkUpload }}" style="background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe;border-radius:8px;padding:8px 13px;font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;">⇧ Массовая загрузка</button><button type="button" data-registry-guide="create" onclick="{{ openWizard }}" style="background: #4f46e5; color: #fff; border: none; border-radius: 8px; padding: 8px 15px; font-size: 12.5px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px;">＋ Создать документ</button></sc-if>
       </header>
 
       <div style="border-bottom: 1px solid #ededed; padding: 0 20px; display: flex; align-items: center; gap: 4px;">
@@ -141,7 +162,7 @@
         </sc-if>
         <div style="flex: 1;"></div>
         <div style="position: relative; margin: 6px 0;">
-          <button type="button" onclick="{{ toggleFilter }}" style="{{ filterBtnStyle }}">⚲ Фильтр{{ filterBadge }}</button>
+          <button type="button" data-registry-guide="filter" onclick="{{ toggleFilter }}" style="{{ filterBtnStyle }}">⚲ Фильтр{{ filterBadge }}</button>
           <sc-if value="{{ filterOpen }}" hint-placeholder-val="{{ false }}">
             <div onclick="{{ closePopovers }}" style="position: fixed; inset: 0; z-index: 25;"></div>
             <div style="position: absolute; top: 36px; right: 0; z-index: 26; width: 326px; background: #fff; border: 1px solid #e4e4e7; border-radius: 11px; box-shadow: 0 12px 34px rgba(0,0,0,.14); padding: 14px 15px;">
@@ -1162,18 +1183,56 @@
   </div>
   </sc-if>
 
+  </sc-if>
+  </sc-if>
+
+  </div>
+  </sc-if>
+
+  </div>
+  <sc-if value="{{ guideOpen }}" hint-placeholder-val="{{ false }}">
+    <section role="dialog" aria-label="Как начать работу с реестром" aria-modal="false" class="registry-guide-card" data-registry-guide-dialog>
+      <div class="registry-guide-progress" aria-live="polite">{{ guideProgress }}</div>
+      <h2>{{ guideTitle }}</h2><p>{{ guideText }}</p>
+      <div class="registry-guide-actions">
+        <button type="button" onclick="{{ closeGuide }}">Закрыть</button>
+        <button type="button" onclick="{{ guidePrevious }}" disabled="{{ guidePreviousDisabled }}">Назад</button>
+        <button type="button" onclick="{{ guideNext }}" data-registry-guide-next>{{ guideNextLabel }}</button>
+      </div>
+      <small>← → — шаги · Esc — закрыть. Обзор не выполняет действия за вас.</small>
+    </section>
+  </sc-if>
+
   <!-- ░░ HELP / TRAINING MODAL ░░ -->
   <sc-if value="{{ helpOpen }}" hint-placeholder-val="{{ false }}">
   <div style="position: fixed; inset: 0; z-index: 56; display: flex; align-items: center; justify-content: center;">
     <div onclick="{{ closeHelp }}" style="position: absolute; inset: 0; background: rgba(24,24,27,.4); animation: dcFade .12s;"></div>
-    <div style="position: relative; width: 600px; max-height: 86vh; background: #fff; border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.25); display: flex; flex-direction: column; animation: dcFade .18s; overflow: hidden;">
+    <div role="dialog" aria-modal="true" aria-labelledby="registry-help-title" data-registry-help-dialog style="position: relative; width: 760px; max-width:calc(100vw - 24px); max-height: 86vh; background: #fff; border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.25); display: flex; flex-direction: column; animation: dcFade .18s; overflow: hidden;">
       <div style="padding: 16px 22px; border-bottom: 1px solid #ededed; display: flex; align-items: center; gap: 12px;">
-        <div style="font-family: 'Space Grotesk'; font-weight: 600; font-size: 16px;">Помощь и обучение</div>
+        <div id="registry-help-title" style="font-family: 'Space Grotesk'; font-weight: 600; font-size: 16px;">Как начать · FAQ</div>
         <div style="flex: 1;"></div>
-        <button type="button" onclick="{{ closeHelp }}" style="background: none; border: none; font-size: 18px; color: #a1a1aa; cursor: pointer;">✕</button>
+        <button type="button" aria-label="Закрыть справку" data-registry-help-close onclick="{{ closeHelp }}" style="background: none; border: none; font-size: 18px; color: #a1a1aa; cursor: pointer;">✕</button>
       </div>
       <div style="flex: 1; overflow-y: auto; padding: 16px 22px;">
-        <div style="font-size: 12px; color: #a1a1aa; margin-bottom: 12px;">Материалы доступны всем пользователям реестра.</div>
+        <button type="button" onclick="{{ toggleVideoSection }}" class="registry-help-primary" aria-expanded="{{ videoSectionVisible }}">{{ videoToggleLabel }}</button>
+        <sc-if value="{{ videoSectionVisible }}" hint-placeholder-val="true">
+        <video data-registry-help-video controls="true" playsinline="true" preload="none" crossorigin="anonymous" onended="{{ instructionVideoEnded }}" poster="https://app.navrotsky.ru/help/reestr-documents/overview.png" style="display:block;width:100%;aspect-ratio:16/9;background:#18181b;border-radius:10px;" aria-label="Видео: начало работы с Реестром документов+">
+          <source src="https://app.navrotsky.ru/help/reestr-documents/intro.mp4" type="video/mp4">
+          <track default="true" kind="captions" srclang="ru" label="Русские субтитры" src="https://app.navrotsky.ru/help/reestr-documents/intro.vtt">
+          Ваш браузер не поддерживает видео. Пошаговая инструкция и ответы доступны ниже.
+        </video>
+        </sc-if>
+        <section data-registry-help-description class="registry-help-description">
+          <h2>Документы рядом с вашей CRM</h2>
+          <p>Реестр документов+ собирает документы по разделам и связывает их со сделками и компаниями. Найдите нужный документ, добавьте реквизиты и файл или ссылку, отслеживайте доступные вашей роли статусы.</p>
+          <button type="button" onclick="{{ startGuide }}" class="registry-help-primary">Показать подсказки в интерфейсе</button>
+        </section>
+        <h2 class="registry-faq-title">Частые вопросы</h2>
+        <details class="registry-faq"><summary>Как добавить первый документ?</summary><p>Нажмите «Создать документ», выберите раздел и тип, заполните обязательные реквизиты, добавьте файл или ссылку и проверьте итог перед сохранением. Ничего не отправляется, пока вы сами не подтвердите сохранение.</p><img src="../help/registry-create.png" alt="Демонстрационный экран: мастер создания документа, раздел и тип" loading="lazy"></details>
+        <details class="registry-faq"><summary>Как найти документ и сохранить удобный список?</summary><p>Начните со строки поиска по номеру, контрагенту или типу. Уточните список через «Фильтр», настройте «Колонки», затем сохраните текущее представление. Общие представления доступны только при соответствующих правах.</p><img src="../help/registry-filter.png" alt="Демонстрационный экран: строка поиска и открытый фильтр реестра" loading="lazy"></details>
+        <details class="registry-faq"><summary>Почему я не вижу документ или действие?</summary><p>Доступ зависит от назначенной роли, раздела и типа документа; некоторые поля, например суммы, могут быть скрыты. Обратитесь к администратору реестра: справка не расширяет ваши права и не показывает скрытые данные.</p><img src="../help/registry-overview.png" alt="Демонстрационный экран: разделы, список документов и назначенная роль" loading="lazy"></details>
+        <details class="registry-faq"><summary>Как работать с документами сделки и компании?</summary><p>Откройте реестр во вкладке карточки сделки или компании. Он показывает документы этого контекста с учётом ваших прав. Связь можно добавить при создании документа; реестр не заменяет права доступа к самой CRM-карточке.</p><img src="../help/registry-overview.png" alt="Демонстрационный экран: общий реестр; документы связаны с разрешёнными CRM-карточками" loading="lazy"></details>
+        <div style="font-size: 12px; color: #a1a1aa; margin: 18px 0 12px;">Материалы доступны всем пользователям реестра.</div>
         <div style="display: flex; flex-direction: column; gap: 8px;">
           <sc-for list="{{ trainingItems }}" as="t" hint-placeholder-count="4">
             <div style="border: 1px solid #ededed; border-radius: 10px; padding: 12px 14px; display: flex; gap: 11px;">
@@ -1186,16 +1245,11 @@
             </div>
           </sc-for>
         </div>
+        <button type="button" data-registry-materials-ack onclick="{{ acknowledgeHelpMaterials }}" class="registry-help-primary" style="margin-top:16px;">Я ознакомился с материалами</button>
       </div>
     </div>
   </div>
   </sc-if>
-  </sc-if>
-  </sc-if>
 
-  </div>
-  </sc-if>
-
-  </div>
 </div>
 </x-dc>

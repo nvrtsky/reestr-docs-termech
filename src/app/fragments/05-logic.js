@@ -1,6 +1,8 @@
 
 class Component extends DCLogic {
   componentDidMount() {
+    this.helpKeyboardHandler = event => this.handleHelpKeyboard(event);
+    window.addEventListener('keydown', this.helpKeyboardHandler);
     this.bitrixContextHandler = event => this.receiveBitrixContext(event);
     window.addEventListener('message', this.bitrixContextHandler);
     this.nativeFileDragHandler = event => this.handleNativeFileDrag(event);
@@ -11,6 +13,8 @@ class Component extends DCLogic {
     void this.initializeRegistry();
   }
   componentWillUnmount() {
+    window.removeEventListener('keydown', this.helpKeyboardHandler);
+    this.clearGuideTarget();
     window.removeEventListener('message', this.bitrixContextHandler);
     ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(type => {
       document.removeEventListener(type, this.nativeFileDragHandler, true);
@@ -21,6 +25,176 @@ class Component extends DCLogic {
       this.confirmResolver = null;
     }
   }
+  HELP_VERSION = '20261005';
+  helpVisitHeaders(path) {
+    if (path !== '/api/v1/registry/me/policy' || typeof crypto.randomUUID !== 'function') return {};
+    if (!window.__registryHelpDocumentNonce) window.__registryHelpDocumentNonce = crypto.randomUUID();
+    return { 'x-registry-help-visit': window.__registryHelpDocumentNonce };
+  }
+  emptyHelpPreferences() {
+    return { version: this.HELP_VERSION, visits: [], hidden: false, guideDone: false, videoDone: false, materialsDone: false, guideHidden: false, videoHidden: false };
+  }
+  initializeHelpPreferences(policy) {
+    const valid = value => typeof value === 'string' && /^[A-Za-z0-9_-]{16,200}$/.test(value);
+    const trusted = policy?.source === 'bitrix' && valid(policy.helpPreferenceScope) && valid(policy.helpVisitId);
+    const scope = trusted ? policy.helpPreferenceScope : null;
+    if (scope === this.helpPreferenceScope && this.helpPreferences) return;
+    this.helpPreferenceScope = scope;
+    this.helpPreferences = this.emptyHelpPreferences();
+    if (!trusted) { this.setState({ onboardingOpen: false, helpHasUpdate: false }); return; }
+    try {
+      const saved = JSON.parse(localStorage.getItem(`registry.help.v1.${scope}`) || 'null');
+      if (saved && typeof saved === 'object') {
+        for (const key of ['hidden', 'guideDone', 'videoDone', 'materialsDone', 'guideHidden', 'videoHidden']) this.helpPreferences[key] = saved[key] === true;
+        this.helpPreferences.version = typeof saved.version === 'string' ? saved.version : this.HELP_VERSION;
+        this.helpPreferences.visits = Array.isArray(saved.visits) ? saved.visits.filter(valid).slice(0, 3) : [];
+      }
+    } catch {}
+    const prefs = this.helpPreferences;
+    const isUpdate = prefs.version !== this.HELP_VERSION;
+    let visit = policy.helpVisitId;
+    try {
+      const reload = [window, window.parent].some(target => target.performance.getEntriesByType('navigation')[0]?.type === 'reload');
+      const key = `registry.help.v1.${scope}.lastVisit`;
+      const previous = sessionStorage.getItem(key);
+      if (reload && valid(previous)) visit = previous;
+      sessionStorage.setItem(key, visit);
+    } catch {}
+    const alreadyCounted = prefs.visits.includes(visit);
+    const withinLimit = alreadyCounted || prefs.visits.length < 3;
+    if (!alreadyCounted && withinLimit) prefs.visits.push(visit);
+    this.persistHelpPreferences();
+    this.setState({ onboardingOpen: !prefs.hidden && withinLimit && !isUpdate, helpHasUpdate: isUpdate });
+  }
+  persistHelpPreferences() {
+    if (!this.helpPreferenceScope) return;
+    try { localStorage.setItem(`registry.help.v1.${this.helpPreferenceScope}`, JSON.stringify(this.helpPreferences)); } catch {}
+  }
+  updateHelpPreferences(values, completed = false) {
+    this.helpPreferences = { ...(this.helpPreferences || this.emptyHelpPreferences()), ...values };
+    this.persistHelpPreferences();
+    this.forceUpdate();
+    if (completed && this.helpPreferences.guideDone && this.helpPreferences.videoDone && this.helpPreferences.materialsDone) this.hideOnboarding();
+  }
+  openOnboarding() {
+    this.updateHelpPreferences({ version: this.HELP_VERSION });
+    this.setState({ onboardingOpen: true, helpHasUpdate: false });
+    requestAnimationFrame(() => document.querySelector('[data-registry-hide-all]')?.focus({ preventScroll: true }));
+  }
+  hideOnboarding() {
+    document.querySelector('[data-registry-intro-video]')?.pause();
+    document.querySelector('[data-registry-help-video]')?.pause();
+    this.clearGuideTarget();
+    this.updateHelpPreferences({ hidden: true });
+    this.setState({ onboardingOpen: false, guideOpen: false, helpOpen: false });
+    requestAnimationFrame(() => document.querySelector('[data-registry-help-entry]')?.focus({ preventScroll: true }));
+  }
+  toggleHelpSection(section) {
+    if (section === 'video') {
+      document.querySelector('[data-registry-intro-video]')?.pause();
+      document.querySelector('[data-registry-help-video]')?.pause();
+      this.updateHelpPreferences({ videoHidden: !this.helpPreferences?.videoHidden });
+    } else this.updateHelpPreferences({ guideHidden: !this.helpPreferences?.guideHidden });
+  }
+  acknowledgeHelpMaterials() {
+    this.closeHelpPanel();
+    this.updateHelpPreferences({ materialsDone: true }, true);
+  }
+  instructionVideoEnded(event) {
+    const video = event?.target;
+    if (!video?.ended || !Number.isFinite(video.duration) || video.duration <= 0) return;
+    let covered = 0, lastEnd = 0;
+    for (let i = 0; i < video.played.length; i++) {
+      const start = Math.max(lastEnd, video.played.start(i));
+      const end = Math.min(video.duration, video.played.end(i));
+      covered += Math.max(0, end - start);
+      lastEnd = Math.max(lastEnd, end);
+    }
+    if (covered < video.duration - 0.5) return;
+    this.updateHelpPreferences({ videoDone: true, videoHidden: true }, true);
+  }
+  GUIDE_STEPS = [
+    { target: 'sections', title: 'Выберите раздел', text: 'Клиентские, поставщик и другие разделы помогают распределить документы. Выберите подходящий раздел самостоятельно.' },
+    { target: 'search', title: 'Найдите документ', text: 'Введите номер, контрагента или тип в строке поиска. Поиск работает вместе с выбранным разделом и фильтром.' },
+    { target: 'filter', title: 'Уточните выборку', text: 'Откройте «Фильтр» самостоятельно: можно выбрать статус, тип, ответственного и период. Подсказка ничего не меняет.' },
+    { target: 'create', title: 'Добавьте первый документ', text: 'Кнопка «Создать документ» открывает мастер: раздел и тип, реквизиты, файл или ссылка, проверка. Сохранение выполняете только вы.' },
+    { target: 'help', title: 'Вернитесь к справке', text: 'В «FAQ» находятся короткое видео, ответы со снимками экрана и прежние материалы обучения. Этот обзор можно повторить кнопкой «Как начать».' },
+  ];
+  clearGuideTarget() {
+    document.querySelectorAll('[data-registry-guide-active]').forEach(element => element.removeAttribute('data-registry-guide-active'));
+  }
+  availableGuideSteps() {
+    return this.GUIDE_STEPS.filter(step => {
+      const permissions = this.serverPolicy?.permissions;
+      if (step.target === 'create' && (!permissions || !(permissions.create || Object.values(permissions.byType || {}).some(rule => rule.create === true)))) return false;
+      const element = document.querySelector(`[data-registry-guide="${step.target}"]`);
+      const bounds = element && element.getBoundingClientRect();
+      return element && bounds.width > 0 && bounds.height > 0 && !element.disabled;
+    });
+  }
+  startGuide() {
+    document.querySelector('[data-registry-intro-video]')?.pause();
+    document.querySelector('[data-registry-help-video]')?.pause();
+    this.helpReturnFocus = document.activeElement;
+    this.guideSteps = this.availableGuideSteps();
+    this.updateHelpPreferences({ guideHidden: false });
+    this.setState({ helpOpen: false, guideOpen: true, guideIndex: 0 });
+    requestAnimationFrame(() => this.showGuideTarget());
+  }
+  showGuideTarget() {
+    this.clearGuideTarget();
+    const step = (this.guideSteps || [])[this.state.guideIndex];
+    const target = step && document.querySelector(`[data-registry-guide="${step.target}"]`);
+    if (target) {
+      target.setAttribute('data-registry-guide-active', 'true');
+      target.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' });
+    }
+    document.querySelector('[data-registry-guide-next]')?.focus({ preventScroll: true });
+  }
+  advanceGuide(delta) {
+    const next = this.state.guideIndex + delta;
+    if (next >= (this.guideSteps || []).length) { this.closeGuide(); this.updateHelpPreferences({ guideDone: true, guideHidden: true }, true); return; }
+    this.setState({ guideIndex: Math.max(0, next) });
+    requestAnimationFrame(() => this.showGuideTarget());
+  }
+  closeGuide() {
+    this.clearGuideTarget();
+    this.setState({ guideOpen: false });
+    const focusTarget = this.helpReturnFocus?.isConnected ? this.helpReturnFocus : document.querySelector('[data-registry-guide-start]');
+    focusTarget?.focus({ preventScroll: true });
+  }
+  openHelpPanel() {
+    document.querySelector('[data-registry-intro-video]')?.pause();
+    this.helpReturnFocus = document.activeElement;
+    this.clearGuideTarget();
+    this.setState({ helpOpen: true, guideOpen: false });
+    requestAnimationFrame(() => document.querySelector('[data-registry-help-close]')?.focus({ preventScroll: true }));
+  }
+  closeHelpPanel() {
+    document.querySelector('[data-registry-help-video]')?.pause();
+    this.setState({ helpOpen: false });
+    if (this.helpReturnFocus?.isConnected) this.helpReturnFocus.focus({ preventScroll: true });
+  }
+  handleHelpKeyboard(event) {
+    if (event.key === 'Escape') {
+      if (this.state.guideOpen) { event.preventDefault(); this.closeGuide(); }
+      else if (this.state.helpOpen) { event.preventDefault(); this.closeHelpPanel(); }
+      return;
+    }
+    if (this.state.guideOpen && !/INPUT|TEXTAREA|SELECT/.test(event.target?.tagName || '')) {
+      if (event.key === 'ArrowRight') { event.preventDefault(); this.advanceGuide(1); }
+      if (event.key === 'ArrowLeft') { event.preventDefault(); this.advanceGuide(-1); }
+    }
+    if (event.key === 'Tab' && this.state.helpOpen) {
+      const panel = document.querySelector('[data-registry-help-dialog]');
+      const controls = panel && [...panel.querySelectorAll('button,summary,a[href],video[controls],input,select,textarea,[tabindex="0"]')].filter(e => e.getBoundingClientRect().height > 0 && !e.disabled);
+      if (!controls?.length) return;
+      const first = controls[0], last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    }
+  }
+
   async initializeRegistry() {
     if (this.registryInitializing) return;
     this.registryInitializing = true;
@@ -1131,6 +1305,10 @@ class Component extends DCLogic {
     companyView: 'deals',
     typeModalOpen: false,
     helpOpen: false,
+    onboardingOpen: false,
+    helpHasUpdate: false,
+    guideOpen: false,
+    guideIndex: 0,
     newType: { code: null, section: 'client', label: '', lifecycle: 'simple', description: '', sortOrder: 100, isActive: true, fields: [] },
     wizardOpen: false,
     wizardError: '',
@@ -1212,6 +1390,7 @@ class Component extends DCLogic {
       ...options,
       headers: {
         accept: 'application/json',
+        ...this.helpVisitHeaders(path),
         ...(options.body && !isFormData ? { 'content-type': 'application/json' } : {}),
         ...(auth ? {
           authorization: `Bearer ${auth.accessToken}`,
@@ -1917,6 +2096,7 @@ class Component extends DCLogic {
     try {
       this.serverPolicy = await this.api('/api/v1/registry/me/policy');
       this.policyLoadError = null;
+      this.initializeHelpPreferences(this.serverPolicy);
       this.setState({ role: this.serverPolicy.roleCode });
       return true;
     } catch (error) {
@@ -3934,8 +4114,30 @@ class Component extends DCLogic {
       admLifecycles: S.adminTab === 'lifecycles', admRoles: S.adminTab === 'roles',
       trainingItems,
       helpOpen: S.helpOpen,
-      openHelp: () => this.setState({ helpOpen: true }),
-      closeHelp: () => this.setState({ helpOpen: false }),
+      onboardingOpen: S.onboardingOpen,
+      helpHasUpdate: S.helpHasUpdate,
+      openOnboarding: () => this.openOnboarding(),
+      hideOnboarding: () => this.hideOnboarding(),
+      guideSectionVisible: !this.helpPreferences?.guideHidden,
+      videoSectionVisible: !this.helpPreferences?.videoHidden,
+      toggleGuideSection: () => this.toggleHelpSection('guide'),
+      toggleVideoSection: () => this.toggleHelpSection('video'),
+      guideToggleLabel: this.helpPreferences?.guideHidden ? 'Показать подсказки' : 'Скрыть подсказки',
+      videoToggleLabel: this.helpPreferences?.videoHidden ? 'Показать видео' : 'Скрыть видео',
+      acknowledgeHelpMaterials: () => this.acknowledgeHelpMaterials(),
+      instructionVideoEnded: event => this.instructionVideoEnded(event),
+      openHelp: () => this.openHelpPanel(),
+      closeHelp: () => this.closeHelpPanel(),
+      startGuide: () => this.startGuide(),
+      guideOpen: S.guideOpen,
+      guideTitle: (this.guideSteps || [])[S.guideIndex]?.title || 'Знакомство с реестром',
+      guideText: (this.guideSteps || [])[S.guideIndex]?.text || 'Откройте полный реестр, чтобы увидеть поиск, фильтр и доступные вашей роли действия. Справка доступна кнопкой FAQ.',
+      guideProgress: (this.guideSteps || []).length ? `Шаг ${S.guideIndex + 1} из ${this.guideSteps.length}` : 'Действия зависят от ваших прав и текущего экрана',
+      guideNextLabel: S.guideIndex + 1 >= (this.guideSteps || []).length ? 'Готово' : 'Далее',
+      guidePreviousDisabled: S.guideIndex === 0,
+      guideNext: () => this.advanceGuide(1),
+      guidePrevious: () => this.advanceGuide(-1),
+      closeGuide: () => this.closeGuide(),
       typeModalOpen: S.typeModalOpen,
       openTypeModal: () => this.openTypeEditor(),
       closeTypeModal: () => this.setState({ typeModalOpen: false, adminEditError: '' }),
