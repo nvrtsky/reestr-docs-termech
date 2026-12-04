@@ -9,6 +9,7 @@ export const savedViewColumns = [
   'amount',
   'docDate',
   'responsible',
+  'comment',
 ] as const;
 
 const savedViewFiltersSchema = z.object({

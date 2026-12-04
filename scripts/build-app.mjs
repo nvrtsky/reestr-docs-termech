@@ -66,6 +66,9 @@ if (hasFeedbackBaseline) {
   html = registryBasisOverlay(registryFeedbackOverlay(await readFile(feedbackBaseline, 'utf8')));
 }
 
+const commentsBaseline=path.join(root,'deploy/production/overlays/comments-20261204/index.html');
+html=await readFile(commentsBaseline,'utf8');
+
 for (const outputRoot of outputRoots) {
   await mkdir(outputRoot, { recursive: true });
   await writeFile(path.join(outputRoot, 'index.html'), html, 'utf8');

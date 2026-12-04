@@ -1,0 +1,22 @@
+[
+  {
+    "path": "frontend/html/legacy/index.html",
+    "before": "f49c485d9044bc1f82a3e1b80f2fb89df99897b048b2ff92062ef00ca60ae4cc",
+    "after": "1d301a3ee4029f19f27471f0b9ae2d014afec882397a92b53454cb1d707f09ca"
+  },
+  {
+    "path": "backend/dist/saved-views/saved-views.schemas.js",
+    "before": "4c0c8dd08fec739383e6ca4ff12e34744c3c3d495d5a5ab35bca32c648767699",
+    "after": "5ca5c973064e0cf54c7f0f8fca7b3fceb5aefd5a24600e0d1a9adefd28803761"
+  },
+  {
+    "path": "backend/dist/documents/documents.schemas.js",
+    "before": "b1c06228e2363209472ed22ce96e0e755f08580e39ff15bd6744c24e9fa65b00",
+    "after": "85fca699820b35ed1b9da878f85c5eeaa0cc758acf598817c66006b4b581fb2a"
+  },
+  {
+    "path": "backend/dist/documents/documents-export.service.js",
+    "before": "a890e9638adf71762917768acfa780197d6b8a2598ed1bab5a7cd5911b964d95",
+    "after": "9136475ee8bfb9f5a08b8ea34779ad6291ec24a55a32ac6b4a52a3bcd5600582"
+  }
+]

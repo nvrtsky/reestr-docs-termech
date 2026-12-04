@@ -37,7 +37,7 @@ const exportColumns = z
     : value.split(',').map((item) => item.trim()).filter(Boolean))
   .refine(
     (value) => value === undefined || (
-      value.length <= 6
+      value.length <= 7
       && value.every((item) => [
         'section',
         'counterparty',
@@ -45,6 +45,7 @@ const exportColumns = z
         'amount',
         'docDate',
         'responsible',
+  'comment',
       ].includes(item))
     ),
     'Invalid export columns.',

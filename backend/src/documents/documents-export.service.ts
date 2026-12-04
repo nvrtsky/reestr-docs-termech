@@ -124,6 +124,7 @@ export class DocumentsExportService {
           || item.responsibleName
           || `Пользователь #${item.responsibleId}`;
       }
+      if (query.columns?.includes('comment')) row.comment = item.comment || '';
       worksheet.addRow(row);
     }
 
@@ -196,6 +197,7 @@ export class DocumentsExportService {
     if (selected.has('responsible')) {
       columns.push({ header: 'Ответственный', key: 'responsible', width: 24 });
     }
+    if (selectedColumns?.includes('comment')) columns.push({ header: 'Комментарии', key: 'comment', width: 50 });
     return columns;
   }
 
