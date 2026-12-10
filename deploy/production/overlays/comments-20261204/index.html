@@ -695,9 +695,11 @@ html:has([data-registry-upload-modal]), body:has([data-registry-upload-modal]) {
           <button type="button" onclick="{{ toggleCols }}" style="{{ colsBtnStyle }}">Колонки</button><span title="Каждый сотрудник настраивает список для себя. Сохраните представление кнопкой + рядом с вкладками." style="font-size:11px;color:#71717a;margin-left:6px;">Для себя ⓘ</span>
           <sc-if value="{{ colsOpen }}" hint-placeholder-val="{{ false }}">
             <div onclick="{{ closePopovers }}" style="position: fixed; inset: 0; z-index: 25;"></div>
-            <div style="position: absolute; top: 36px; right: 0; z-index: 26; width: 222px; background: #fff; border: 1px solid #e4e4e7; border-radius: 11px; box-shadow: 0 12px 34px rgba(0,0,0,.14); padding: 8px;">
-              <div style="font-size: 10.5px; text-transform: uppercase; letter-spacing: .5px; color: #a1a1aa; padding: 5px 8px;">Колонки</div>
-              <sc-for list="{{ columnToggles }}" as="c" hint-placeholder-count="6"><div onclick="{{ c.onToggle }}" style="display:flex; align-items:center; gap:9px; padding:7px 8px; border-radius:7px; cursor:pointer; font-size:12.5px; color:#3f3f46;"><span style="{{ c.boxStyle }}">{{ c.mark }}</span>{{ c.label }}</div></sc-for>
+            <div class="registry-columns-dialog" role="dialog" aria-label="Колонки реестра" style="position:fixed;top:10vh;left:50%;transform:translateX(-50%);z-index:26;width:min(720px,calc(100vw - 32px));max-height:80vh;display:flex;flex-direction:column;box-sizing:border-box;background:#fff;border:1px solid #e4e4e7;border-radius:11px;box-shadow:0 12px 34px rgba(0,0,0,.14);padding:12px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 8px 12px;"><strong>Колонки</strong><button type="button" onclick="{{ closePopovers }}" aria-label="Закрыть выбор колонок" style="cursor:pointer;">Закрыть</button></div>
+              <div class="registry-columns-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:4px;overflow-y:auto;min-height:0;overscroll-behavior:contain;">
+                <sc-for list="{{ columnToggles }}" as="c" hint-placeholder-count="6"><button type="button" role="checkbox" aria-checked="{{ c.checked }}" onclick="{{ c.onToggle }}" style="display:flex;align-items:center;gap:9px;padding:8px;border:0;background:transparent;text-align:left;border-radius:7px;cursor:pointer;font:inherit;font-size:12.5px;color:#3f3f46;min-width:0;"><span aria-hidden="true" style="{{ c.boxStyle }}">{{ c.mark }}</span><span>{{ c.label }}</span></button></sc-for>
+              </div>
             </div>
           </sc-if>
         </div>
@@ -7598,7 +7600,7 @@ class Component extends DCLogic {
       ...dynamicFields.map(field => [`field:${field.key}`, field.label]),
     ].filter(([key]) => key !== 'amount' || moneyAvailable);
     const columnToggles = colDefs.map(([k, label]) => { const on = !!C[k];
-      return { label, mark: on ? '✓' : '', onToggle: () => {
+      return { label, checked: on ? 'true' : 'false', mark: on ? '✓' : '', onToggle: () => {
         const cols = { ...this.state.cols, [k]: !this.state.cols[k] };
         this.persistColumnPreferences(cols);
         this.setState({ cols, activeSavedViewId: null });
