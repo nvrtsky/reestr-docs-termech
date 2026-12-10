@@ -692,13 +692,13 @@ html:has([data-registry-upload-modal]), body:has([data-registry-upload-modal]) {
           </sc-if>
         </div>
         <div style="position: relative; margin: 6px 0;">
-          <button type="button" onclick="{{ toggleCols }}" style="{{ colsBtnStyle }}">Колонки</button><span title="Каждый сотрудник настраивает список для себя. Сохраните представление кнопкой + рядом с вкладками." style="font-size:11px;color:#71717a;margin-left:6px;">Для себя ⓘ</span>
+          <button class="registry-columns-trigger" type="button" aria-expanded="{{ colsOpen }}" onclick="{{ toggleCols }}" style="{{ colsBtnStyle }}">Колонки</button><span title="Каждый сотрудник настраивает список для себя. Сохраните представление кнопкой + рядом с вкладками." style="font-size:11px;color:#71717a;margin-left:6px;">Для себя ⓘ</span>
           <sc-if value="{{ colsOpen }}" hint-placeholder-val="{{ false }}">
             <div onclick="{{ closePopovers }}" style="position: fixed; inset: 0; z-index: 25;"></div>
-            <div class="registry-columns-dialog" role="dialog" aria-label="Колонки реестра" style="position:fixed;top:10vh;left:50%;transform:translateX(-50%);z-index:26;width:min(720px,calc(100vw - 32px));max-height:80vh;display:flex;flex-direction:column;box-sizing:border-box;background:#fff;border:1px solid #e4e4e7;border-radius:11px;box-shadow:0 12px 34px rgba(0,0,0,.14);padding:12px;">
+            <div class="registry-columns-dialog" role="dialog" aria-label="Колонки реестра" style="{{ colsDialogStyle }}">
               <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 8px 12px;"><strong>Колонки</strong><button type="button" onclick="{{ closePopovers }}" aria-label="Закрыть выбор колонок" style="cursor:pointer;">Закрыть</button></div>
               <div class="registry-columns-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:4px;overflow-y:auto;min-height:0;overscroll-behavior:contain;">
-                <sc-for list="{{ columnToggles }}" as="c" hint-placeholder-count="6"><button type="button" role="checkbox" aria-checked="{{ c.checked }}" onclick="{{ c.onToggle }}" style="display:flex;align-items:center;gap:9px;padding:8px;border:0;background:transparent;text-align:left;border-radius:7px;cursor:pointer;font:inherit;font-size:12.5px;color:#3f3f46;min-width:0;"><span aria-hidden="true" style="{{ c.boxStyle }}">{{ c.mark }}</span><span>{{ c.label }}</span></button></sc-for>
+                <sc-for list="{{ columnToggles }}" as="c" hint-placeholder-count="6"><button type="button" role="checkbox" aria-checked="{{ c.checked }}" onclick="{{ c.onToggle }}" style="display:flex;align-items:center;gap:9px;padding:8px;border:0;background:transparent;text-align:left;border-radius:7px;cursor:pointer;font:inherit;font-size:12.5px;color:#3f3f46;min-width:0;"><span class="registry-column-check" aria-hidden="true" style="{{ c.boxStyle }}">{{ c.mark }}</span><span style="min-width:0;overflow-wrap:anywhere;">{{ c.label }}</span></button></sc-for>
               </div>
             </div>
           </sc-if>
@@ -2167,6 +2167,11 @@ function registryFeedbackController(component, policy) {
 }
 class Component extends DCLogic {
   componentDidMount() {
+    this.columnsViewportHandler = event => {
+      if (this.state.colsOpen && !event.target?.closest?.('.registry-columns-dialog')) this.positionColumnChooser();
+    };
+    window.addEventListener('resize', this.columnsViewportHandler);
+    document.addEventListener('scroll', this.columnsViewportHandler, true);
     this.helpKeyboardHandler = event => this.handleHelpKeyboard(event);
     window.addEventListener('keydown', this.helpKeyboardHandler);
     this.bitrixContextHandler = event => this.receiveBitrixContext(event);
@@ -2188,6 +2193,8 @@ class Component extends DCLogic {
     void this.initializeRegistry();
   }
   componentWillUnmount() {
+    window.removeEventListener('resize', this.columnsViewportHandler);
+    document.removeEventListener('scroll', this.columnsViewportHandler, true);
     this.attachmentViewer?.close();
     this.filePicker?.close();
     this.registryFeedback?.dispose();
@@ -2208,6 +2215,22 @@ class Component extends DCLogic {
       this.confirmResolver(false);
       this.confirmResolver = null;
     }
+  }
+  positionColumnChooser() {
+    const anchor = document.querySelector('.registry-columns-trigger')?.getBoundingClientRect();
+    if (!anchor) return;
+    const margin = 16, gap = 8;
+    const width = Math.min(720, window.innerWidth - 2 * margin);
+    const left = Math.max(margin, Math.min(anchor.left, window.innerWidth - width - margin));
+    const below = window.innerHeight - anchor.bottom - gap - margin;
+    const above = anchor.top - gap - margin;
+    const upward = below < 240 && above > below;
+    const edge = upward
+      ? `bottom:${Math.max(margin, window.innerHeight - anchor.top + gap)}px;`
+      : `top:${Math.max(margin, anchor.bottom + gap)}px;`;
+    const height = Math.max(80, upward ? above : below);
+    const style = `position:fixed;${edge}left:${left}px;z-index:26;width:${width}px;max-height:${height}px;display:flex;flex-direction:column;box-sizing:border-box;background:#fff;border:1px solid #e4e4e7;border-radius:11px;box-shadow:0 12px 34px rgba(0,0,0,.14);padding:12px;`;
+    if (style !== this.state.colsDialogStyle) this.setState({colsDialogStyle:style});
   }
   HELP_VERSION = 'release_f2243cfdc173a213';
   helpVisitHeaders(path) {
@@ -7605,12 +7628,12 @@ class Component extends DCLogic {
         this.persistColumnPreferences(cols);
         this.setState({ cols, activeSavedViewId: null });
       },
-        boxStyle: `display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:4px;border:1.5px solid ${on ? '#4f46e5' : '#d4d4d8'};background:${on ? '#4f46e5' : '#fff'};color:#fff;font-size:11px;` }; });
+        boxStyle: `display:inline-flex;flex:0 0 16px;box-sizing:border-box;align-items:center;justify-content:center;width:16px;height:16px;line-height:1;border-radius:4px;border:1.5px solid ${on ? '#4f46e5' : '#d4d4d8'};background:${on ? '#4f46e5' : '#fff'};color:#fff;font-size:11px;` }; });
     const btn = (active) => `background:${active ? '#eef2ff' : 'none'};border:1px solid ${active ? '#c7cdf7' : '#e4e4e7'};border-radius:7px;padding:5px 11px;font-size:11.5px;color:${active ? '#4f46e5' : '#52525b'};cursor:pointer;margin:6px 0;font-weight:${active ? '600' : '400'};`;
     return {
-      filterOpen: S.filterOpen, colsOpen: S.colsOpen,
+      filterOpen: S.filterOpen, colsOpen: S.colsOpen, colsDialogStyle: S.colsDialogStyle,
       toggleFilter: () => this.setState({ filterOpen: !this.state.filterOpen, colsOpen: false }),
-      toggleCols: () => this.setState({ colsOpen: !this.state.colsOpen, filterOpen: false }),
+      toggleCols: () => { this.positionColumnChooser(); this.setState({ colsOpen: !this.state.colsOpen, filterOpen: false }); },
       closePopovers: () => this.setState({ filterOpen: false, colsOpen: false }),
       filterBtnStyle: btn(S.filterOpen || activeCount > 0), colsBtnStyle: btn(S.colsOpen),
       filterBadge: activeCount > 0 ? ' · ' + activeCount : '',
